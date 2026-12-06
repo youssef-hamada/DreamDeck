@@ -9,7 +9,7 @@ and DST, with overrides. Pure engine fully unit-tested.
 
 - Day 1: repo + CI + scaffold — DONE
 - Day 2: domain types + ADR-0001 — DONE
-- Day 3: Postgres schema + migrations — TODO
+- Day 3: Postgres schema + migrations — DONE
 - Day 4: RotationStrategy + WeeklyStrategy — TODO
 - Day 5: Daily + FollowTheSun + whoIsOnCall — TODO
 - Day 6: DST-aware resolution + tests — TODO

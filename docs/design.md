@@ -35,7 +35,15 @@ _(filled in Day 27)_
 
 ## 5. Data Model
 
-_(added Day 3)_
+## 5. Data Model
+
+Core entities: `User`, `Schedule`, `RotationLayer` (+ ordered members),
+`Override`, `EscalationPolicy` (+ ordered steps), `Incident`, `AuditEvent`.
+All timestamps are `TIMESTAMPTZ` and stored as UTC instants. Layer/member/step
+ordering is persisted via an explicit `position` column to keep precedence
+deterministic. Audit events are append-only (no update/delete exposed via the
+API). See `api/prisma/schema.prisma` for the authoritative schema and
+`docs/adr/0002-postgres.md` for the store decision.
 
 ## 6. The Hard Part: Time
 

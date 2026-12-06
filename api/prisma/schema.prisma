@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id    String @id @default(cuid())
+  name  String
+  email String @unique
+  tz    String
+
+  layerMemberships RotationLayerMember[] @relation("LayerMembers")
+  overrides        Override[]
+  policySteps      PolicyStep[]
+  auditEvents      AuditEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Schedule {
+  id     String @id @default(cuid())
+  name   String
+  layers RotationLayer[]
+  overrides Override[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("schedules")
+}
+
+model RotationLayer {
+  id         String   @id @default(cuid())
+  scheduleId String
+  strategy   String   // "weekly" | "daily" | "followTheSun"
+  handoffAt  DateTime @db.Timestamptz(3)
+  tz         String   // IANA
+  position   Int      // precedence order (0 = highest)
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  members  RotationLayerMember[]
+
+  @@index([scheduleId, position])
+  @@map("rotation_layers")
+}
+
+model RotationLayerMember {
+  layerId String
+  userId  String
+  position Int   // order within the rotation
+
+  layer RotationLayer @relation(fields: [layerId], references: [id], onDelete: Cascade)
+  user  User          @relation("LayerMembers", fields: [userId], references: [id])
+
+  @@id([layerId, userId])
+  @@index([layerId, position])
+  @@map("rotation_layer_members")
+}
+
+model Override {
+  id         String   @id @default(cuid())
+  scheduleId String
+  userId     String
+  startsAt   DateTime @db.Timestamptz(3)
+  endsAt     DateTime @db.Timestamptz(3)
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@index([scheduleId, startsAt, endsAt])
+  @@index([userId, startsAt, endsAt])
+  @@map("overrides")
+}
+
+model EscalationPolicy {
+  id    String @id @default(cuid())
+  name  String
+  steps PolicyStep[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("escalation_policies")
+}
+
+model PolicyStep {
+  id           String @id @default(cuid())
+  policyId     String
+  position     Int    // order in the policy
+  afterMinutes Int
+  targetUserId String
+
+  policy EscalationPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  user   User             @relation(fields: [targetUserId], references: [id])
+
+  @@unique([policyId, position])
+  @@index([policyId])
+  @@map("policy_steps")
+}
+
+model Incident {
+  id         String   @id @default(cuid())
+  policyId   String
+  state      String   // triggered|notified|escalated|acknowledged|resolved
+  currentStep Int     @default(0)
+  triggeredAt DateTime @db.Timestamptz(3)
+  resolvedAt  DateTime? @db.Timestamptz(3)
+
+  @@index([state, triggeredAt])
+  @@map("incidents")
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  at        DateTime @default(now()) @db.Timestamptz(3)
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([at])
+  @@map("audit_events")
+}
