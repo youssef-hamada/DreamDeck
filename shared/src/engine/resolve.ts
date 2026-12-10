@@ -4,13 +4,18 @@ import type {
   RotationLayer,
   Schedule,
   UserId,
-} from "../domain/types.js";
+} from "../domain/types";
 import {
   DailyStrategy,
   WeeklyStrategy,
   makeFollowTheSunStrategy,
   type RotationStrategy,
-} from "./strategies.js";
+} from "./strategies";
+import {
+  AndSpecification,
+  OverrideBelongsToSchedule,
+  OverrideIsActive,
+} from "./specifications";
 
 export interface ResolveContext {
   /** Map of userId → IANA tz, needed for followTheSun. Optional for other strategies. */
@@ -18,10 +23,9 @@ export interface ResolveContext {
 }
 
 /**
- * Pure resolver: given a schedule, an instant, and (optionally) context,
- * returns the on-call user for that instant. Layers are evaluated in order;
- * the first layer that resolves a non-null user wins. Throws if no layer
- * resolves — callers should treat that as a misconfiguration.
+ * Pure resolver: given a schedule and an instant, returns the on-call user.
+ * Layers are evaluated in order; the first layer that resolves a non-null user wins.
+ * Throws if no layer resolves.
  */
 export function whoIsOnCall(
   schedule: Schedule,
@@ -47,9 +51,8 @@ export function whoIsOnCall(
 }
 
 /**
- * Same as `whoIsOnCall` but also considers overrides. Overrides win over
- * rotation for their time window. If an override is active at the instant,
- * its userId is returned; otherwise we fall back to the rotation.
+ * Same as `whoIsOnCall` but considers overrides first.
+ * Precedence: Active Override > Rotation.
  */
 export function whoIsOnCallWithOverrides(
   schedule: Schedule,
@@ -57,19 +60,16 @@ export function whoIsOnCallWithOverrides(
   instant: Instant,
   ctx: ResolveContext = {},
 ): UserId {
-  const active = overrides.find(
-    (o) => o.scheduleId === schedule.id && isActive(o, instant),
+  // Use Specification pattern to find a valid override
+  const activeOverrideSpec = new AndSpecification<Override>(
+    new OverrideBelongsToSchedule(schedule.id),
+    new OverrideIsActive(instant.iso),
   );
-  if (active) return active.userId;
-  return whoIsOnCall(schedule, instant, ctx);
-}
 
-function isActive(override: Override, instant: Instant): boolean {
-  const t = new Date(instant.iso).getTime();
-  const s = new Date(override.startsAtIso).getTime();
-  const e = new Date(override.endsAtIso).getTime();
-  if (Number.isNaN(t) || Number.isNaN(s) || Number.isNaN(e)) return false;
-  return t >= s && t < e;
+  const active = overrides.find((o) => activeOverrideSpec.isSatisfiedBy(o));
+  if (active) return active.userId;
+
+  return whoIsOnCall(schedule, instant, ctx);
 }
 
 function buildStrategies(

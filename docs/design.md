@@ -47,7 +47,33 @@ API). See `api/prisma/schema.prisma` for the authoritative schema and
 
 ## 6. The Hard Part: Time
 
-_(added Day 6)_
+Timezone and DST correctness is the core technical challenge of Sundial.
+
+**Storage:** All instants are stored as UTC ISO-8601 strings (`TIMESTAMPTZ` in Postgres).
+
+**Resolution:** The engine uses `Intl.DateTimeFormat` to calculate UTC offsets
+for a given IANA timezone at a specific instant. This is the only reliable way
+in JavaScript to get DST-aware behavior without a heavy library.
+
+**DST Ambiguity Policy:**
+
+- **Spring Forward (Gap):** A local time that "does not exist" resolves by jumping forward. We avoid generating non-existent local times because we calculate rotation windows based on UTC duration, not local wall-clock arithmetic.
+- **Fall Back (Overlap):** A local time that happens twice resolves to the **first** occurrence (e.g., EDT before EST). Because we format from UTC, this is handled natively by the JS engine.
+
+**Why UTC Duration?**
+A "weekly" rotation means exactly 7 \* 24 hours in UTC, not necessarily the same
+local time next week. We chose this because it keeps the engine pure and
+predictable. If a team in New York wants a handoff at 09:00 local time every
+Monday, they should use the `followTheSun` strategy (or an external cron that
+creates overrides).
+
+**Testing:**
+The test suite includes specific fixtures for:
+
+- US Spring Forward (2024-03-10)
+- US Fall Back (2024-11-03)
+- Europe/London changeovers
+  We assert that the on-call user does not change _because_ of a DST transition.
 
 ## 7. Testing Strategy
 
