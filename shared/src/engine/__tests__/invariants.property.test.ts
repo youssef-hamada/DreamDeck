@@ -44,8 +44,10 @@ describe("Engine Invariants (Property-Based)", () => {
         fc.date({
           min: new Date("2024-01-01T00:00:00Z"),
           max: new Date("2025-01-01T00:00:00Z"),
+          noInvalidDate: true,
         }),
         (schedule, at) => {
+          if (isNaN(at.getTime())) return;
           const instant = { iso: at.toISOString() };
           // Generate some overrides for this schedule
           const overrides = fc.sample(overrideArb(schedule.id), 3);

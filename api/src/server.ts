@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { getConfig } from "./config";
 import { healthRoutes } from "./routes/health";
+import { scheduleRoutes } from "./routes/schedules";
 
 export async function buildApp() {
   const app = Fastify({
@@ -9,18 +10,15 @@ export async function buildApp() {
   });
 
   await app.register(cors, { origin: true });
-
-  // Register routes
   await app.register(healthRoutes);
+  await app.register(scheduleRoutes);
 
   return app;
 }
 
-// Only start the server if this file is run directly (not when imported by tests)
 if (import.meta.url === `file://${process.argv[1]}`) {
   const config = getConfig();
   const app = await buildApp();
-
   try {
     await app.listen({ port: config.PORT, host: "0.0.0.0" });
   } catch (err) {
