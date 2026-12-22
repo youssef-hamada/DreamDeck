@@ -10,6 +10,7 @@ import {
   getTzMap,
 } from "../services/scheduleService";
 import { whoIsOnCallWithOverrides } from "@sundial/shared";
+import { sendProblem } from "../validation/problem";
 
 const createScheduleSchema = z.object({
   name: z.string().min(1),
@@ -30,7 +31,6 @@ const oncallQuerySchema = z.object({
 });
 
 export async function scheduleRoutes(app: FastifyInstance) {
-  // List all schedules
   app.get("/schedules", async () => {
     const rows = await listSchedules();
     return rows.map((r) => ({
@@ -40,18 +40,20 @@ export async function scheduleRoutes(app: FastifyInstance) {
     }));
   });
 
-  // Create a schedule
   app.post("/schedules", async (request, reply) => {
     const parsed = createScheduleSchema.safeParse(request.body);
     if (!parsed.success) {
-      return reply.status(400).send({
-        type: "about:blank",
-        title: "Bad Request",
-        status: 400,
-        detail: parsed.error.issues
-          .map((i) => `${i.path.join(".")}: ${i.message}`)
-          .join("; "),
-      });
+      const detail = parsed.error.issues
+        .map((i) => `${i.path.join(".")}: ${i.message}`)
+        .join("; ");
+      return sendProblem(
+        reply,
+        400,
+        "Bad Request",
+        detail,
+        "about:blank",
+        request.url,
+      );
     }
 
     const { name, layers } = parsed.data;
@@ -82,38 +84,38 @@ export async function scheduleRoutes(app: FastifyInstance) {
       },
     });
 
-    const domain = toDomainSchedule(created);
-    return reply.status(201).send(domain);
+    return reply.status(201).send(toDomainSchedule(created));
   });
 
-  // Get on-call user at a specific instant
   app.get("/schedules/:id/oncall", async (request, reply) => {
     const params = z.object({ id: z.string() }).safeParse(request.params);
     const query = oncallQuerySchema.safeParse(request.query);
     if (!params.success || !query.success) {
-      return reply.status(400).send({
-        type: "about:blank",
-        title: "Bad Request",
-        status: 400,
-        detail: "Invalid id or 'at' query parameter (must be ISO datetime)",
-      });
+      return sendProblem(
+        reply,
+        400,
+        "Bad Request",
+        "Invalid id or 'at' query parameter (must be ISO datetime)",
+        "about:blank",
+        request.url,
+      );
     }
 
     const row = await getScheduleById(params.data.id);
     if (!row) {
-      return reply.status(404).send({
-        type: "about:blank",
-        title: "Not Found",
-        status: 404,
-        detail: `Schedule ${params.data.id} not found`,
-      });
+      return sendProblem(
+        reply,
+        404,
+        "Not Found",
+        `Schedule ${params.data.id} not found`,
+        "about:blank",
+        request.url,
+      );
     }
 
     const domainSchedule = toDomainSchedule(row);
     const overrideRows = await getOverridesForSchedule(row.id);
     const domainOverrides = toDomainOverrides(overrideRows);
-
-    // Build tz map for followTheSun if needed
     const allMemberIds = domainSchedule.layers.flatMap((l) => l.memberIds);
     const tzByUser = await getTzMap(allMemberIds);
 
@@ -127,12 +129,14 @@ export async function scheduleRoutes(app: FastifyInstance) {
       return { userId, resolvedAt: query.data.at };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      return reply.status(422).send({
-        type: "about:blank",
-        title: "Unprocessable Entity",
-        status: 422,
-        detail: message,
-      });
+      return sendProblem(
+        reply,
+        422,
+        "Unprocessable Entity",
+        message,
+        "about:blank",
+        request.url,
+      );
     }
   });
 }

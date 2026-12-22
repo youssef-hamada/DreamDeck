@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import { getConfig } from "./config";
 import { healthRoutes } from "./routes/health";
 import { scheduleRoutes } from "./routes/schedules";
+import { overrideRoutes } from "./routes/overrides";
 
 export async function buildApp() {
   const app = Fastify({
@@ -12,6 +13,7 @@ export async function buildApp() {
   await app.register(cors, { origin: true });
   await app.register(healthRoutes);
   await app.register(scheduleRoutes);
+  await app.register(overrideRoutes);
 
   return app;
 }
