@@ -1,9 +1,12 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
 import { getConfig } from "./config";
 import { healthRoutes } from "./routes/health";
 import { scheduleRoutes } from "./routes/schedules";
 import { overrideRoutes } from "./routes/overrides";
+import { openApiSpec } from "./openapi";
 
 export async function buildApp() {
   const app = Fastify({
@@ -11,6 +14,19 @@ export async function buildApp() {
   });
 
   await app.register(cors, { origin: true });
+
+  // OpenAPI + Swagger UI
+  await app.register(swagger, {
+    openapi: openApiSpec as any,
+  });
+  await app.register(swaggerUi, {
+    routePrefix: "/docs",
+    uiConfig: {
+      docExpansion: "list",
+      deepLinking: false,
+    },
+  });
+
   await app.register(healthRoutes);
   await app.register(scheduleRoutes);
   await app.register(overrideRoutes);

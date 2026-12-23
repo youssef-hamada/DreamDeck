@@ -14,7 +14,7 @@ describe("GET /health", () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    if (app) await app.close();
   });
 
   it("returns 200 and ok status", async () => {

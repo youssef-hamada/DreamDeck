@@ -14,11 +14,14 @@
     "prisma:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@prisma/client": "^5.18.0",
-    "fastify": "^4.28.1",
     "@fastify/cors": "^9.0.1",
-    "zod": "^3.23.8",
-    "@sundial/shared": "*"
+    "@fastify/swagger": "^8.15.0",
+    "@fastify/swagger-ui": "^2.1.0",
+    "@prisma/client": "^5.18.0",
+    "@sundial/shared": "*",
+    "dotenv": "^18.0.10",
+    "fastify": "^4.28.1",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/node": "^20.14.12",

@@ -24,12 +24,10 @@ describe("Schedules API", () => {
   });
 
   afterAll(async () => {
-    // Clean up in reverse dependency order
-    if (scheduleId) {
+    if (scheduleId)
       await prisma.schedule.deleteMany({ where: { id: scheduleId } });
-    }
     await prisma.user.deleteMany({ where: { id: userId } });
-    await app.close();
+    if (app) await app.close();
   });
 
   it("POST /schedules creates a schedule", async () => {
